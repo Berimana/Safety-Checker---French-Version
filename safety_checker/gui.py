@@ -468,6 +468,14 @@ def run(files: list[str]) -> int:
         except Exception:
             pass
     root = tk.Tk()
+    from . import asset_path
+    icon = asset_path("icon-256.png")
+    if icon:
+        try:
+            root._icon = tk.PhotoImage(file=icon)   # garder une référence
+            root.iconphoto(True, root._icon)
+        except tk.TclError:
+            pass
     try:
         style = ttk.Style(root)
         if "clam" in style.theme_names() and sys.platform.startswith("linux"):

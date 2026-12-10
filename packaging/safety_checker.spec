@@ -15,7 +15,11 @@ NUMERIC_VERSION = __version__.split("-")[0]  # macOS exige une version numériqu
 
 hidden = collect_submodules("oletools") + collect_submodules("pdfid") + \
     collect_submodules("safety_checker") + ["send2trash"]
-datas = [(os.path.join(ROOT, "rules"), "rules")] + collect_data_files("oletools")
+ASSETS = os.path.join(ROOT, "assets")
+datas = [(os.path.join(ROOT, "rules"), "rules"),
+         (os.path.join(ASSETS, "icon.png"), "assets"),        # icône (Linux, menus)
+         (os.path.join(ASSETS, "icon-256.png"), "assets")]    # icône de la fenêtre
+datas += collect_data_files("oletools")
 
 # Outils externes intégrés (ExifTool, 7-Zip...) préparés par « python packaging/fetch_tools.py »
 PLATFORM_DIR = {"win32": "windows", "darwin": "macos"}.get(sys.platform)
@@ -37,11 +41,12 @@ pyz = PYZ(a.pure)
 
 if sys.platform == "darwin":
     exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Safety Checker",
-              console=False, argv_emulation=False)  # les fichiers arrivent par l'événement OpenDocument de Tk
+              console=False, argv_emulation=False, icon=os.path.join(ASSETS, "icon.icns"))  # les fichiers arrivent par l'événement OpenDocument de Tk
     coll = COLLECT(exe, a.binaries, a.datas, name="Safety Checker")
     app = BUNDLE(
         coll,
         name="Safety Checker.app",
+        icon=os.path.join(ASSETS, "icon.icns"),
         bundle_identifier="org.safetychecker.app",
         version=NUMERIC_VERSION,
         info_plist={
@@ -62,5 +67,6 @@ if sys.platform == "darwin":
 else:
     name = "SafetyChecker" if sys.platform.startswith("win") else "safety-checker"
     exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=name,
-              console=not sys.platform.startswith("win"))
+              console=not sys.platform.startswith("win"),
+              icon=os.path.join(ASSETS, "icon.ico") if sys.platform.startswith("win") else None)
     coll = COLLECT(exe, a.binaries, a.datas, name=name)

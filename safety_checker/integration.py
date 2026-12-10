@@ -184,8 +184,8 @@ def _mac_uninstall() -> tuple[bool, str]:
 # --------------------------------------------------------------------------- Linux
 
 def _linux_paths() -> dict[str, str]:
-    data = os.environ.get("XDG_DATA_HOME", os.path.join(HOME, ".local", "share"))
-    config = os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config"))
+    data = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
     return {
         "nautilus": os.path.join(data, "nautilus", "scripts", MENU_LABEL),
         "caja": os.path.join(config, "caja", "scripts", MENU_LABEL),
@@ -209,7 +209,7 @@ def _write(path: str, text: str, executable: bool = False) -> None:
 
 
 THUNAR_ACTION = """<action>
-\t<icon>security-high</icon>
+\t<icon>{icon}</icon>
 \t<name>{label}</name>
 \t<unique-id>safety-checker</unique-id>
 \t<command>{cmd} %F</command>
@@ -220,22 +220,28 @@ THUNAR_ACTION = """<action>
 """
 
 
+def _linux_icon() -> str:
+    from . import asset_path
+    return asset_path("icon.png") or "security-high"
+
+
 def _linux_install() -> tuple[bool, str]:
     p = _linux_paths()
+    icon = _linux_icon()
     cmd_sh = " ".join(shlex.quote(c) for c in app_command())
     script = f'#!/bin/sh\n# {MENU_LABEL}\nexec {cmd_sh} "$@"\n'
     _write(p["nautilus"], script, executable=True)
     _write(p["caja"], script, executable=True)
     exe = _desktop_exec()
     _write(p["nemo"], f"[Nemo Action]\nName={MENU_LABEL}\nComment=Vérifier les fichiers avant de les ouvrir\n"
-                      f"Exec={exe} %F\nIcon-Name=security-high\nSelection=notnone\nExtensions=any;\n")
+                      f"Exec={exe} %F\nIcon-Name={icon}\nSelection=notnone\nExtensions=any;\n")
     _write(p["dolphin"], "[Desktop Entry]\nType=Service\nMimeType=all/all;inode/directory;\n"
                          "Actions=scan;\nX-KDE-ServiceTypes=KonqPopupMenu/Plugin\n\n"
-                         f"[Desktop Action scan]\nName={MENU_LABEL}\nIcon=security-high\nExec={exe} %F\n",
+                         f"[Desktop Action scan]\nName={MENU_LABEL}\nIcon={icon}\nExec={exe} %F\n",
            executable=True)
     _write(p["desktop"], f"[Desktop Entry]\nType=Application\nName={APP_NAME}\n"
                          "Comment=Vérifier les fichiers avant de les ouvrir\n"
-                         f"Exec={exe} %F\nIcon=security-high\nTerminal=false\nCategories=Utility;Security;\n"
+                         f"Exec={exe} %F\nIcon={icon}\nTerminal=false\nCategories=Utility;Security;\n"
                          "MimeType=application/octet-stream;application/pdf;application/zip;"
                          "text/plain;text/html;image/jpeg;image/png;message/rfc822;\n")
     # Thunar garde toutes les actions personnalisées dans un seul fichier XML : ajouter la nôtre si besoin
@@ -243,7 +249,7 @@ def _linux_install() -> tuple[bool, str]:
         xml = open(p["thunar"], encoding="utf-8").read() if os.path.exists(p["thunar"]) else \
             '<?xml version="1.0" encoding="UTF-8"?>\n<actions>\n</actions>\n'
         if "safety-checker" not in xml:
-            xml = xml.replace("</actions>", THUNAR_ACTION.format(label=MENU_LABEL, cmd=cmd_sh) + "</actions>")
+            xml = xml.replace("</actions>", THUNAR_ACTION.format(label=MENU_LABEL, cmd=cmd_sh, icon=icon) + "</actions>")
             _write(p["thunar"], xml)
     if shutil.which("update-desktop-database"):
         subprocess.run(["update-desktop-database", os.path.dirname(p["desktop"])], capture_output=True)
@@ -261,9 +267,10 @@ def _linux_uninstall() -> tuple[bool, str]:
             pass
     if os.path.exists(p["thunar"]):
         xml = open(p["thunar"], encoding="utf-8").read()
-        start = xml.find("<action>\n\t<icon>security-high</icon>\n\t<name>" + MENU_LABEL)
-        if start != -1:
-            end = xml.find("</action>", start) + len("</action>\n")
+        marker = xml.find("<unique-id>safety-checker</unique-id>")
+        if marker != -1:
+            start = xml.rfind("<action>", 0, marker)
+            end = xml.find("</action>", marker) + len("</action>\n")
             _write(p["thunar"], xml[:start] + xml[end:])
     return True, f"« {MENU_LABEL} » a été retiré du menu du clic droit."
 

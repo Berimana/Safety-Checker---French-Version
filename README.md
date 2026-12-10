@@ -1,3 +1,5 @@
+<img src="assets/icon.png" alt="Icône de Safety Checker" width="96">
+
 # Safety Checker (édition française)
 
 **Vérifiez un fichier avant de l'ouvrir.** Faites un clic droit sur n'importe quel
@@ -204,10 +206,12 @@ safety_checker/
     embedded.py      programmes / archives cachés dans des fichiers
     yara_rules.py    moteur YARA
     antivirus.py     ClamAV, Microsoft Defender
+assets/              icônes : icon.icns (macOS), icon.ico (Windows), icon.png (Linux, fenêtre)
 rules/               règles YARA (avec leurs textes en français)
 packaging/           recette PyInstaller, fetch_tools.py, scripts de fabrication,
                      installateurs Windows (Inno Setup), macOS (.pkg + macos/postinstall) et Linux
 tests/               échantillons inoffensifs + couleurs attendues
+packaging/icon/      dessin de l'icône (cairo) : python packaging/icon/build_icons.py
 ```
 
 ## Limites
