@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "safety-checker-fr"
+version = "1.0.0"
+description = "Un analyseur de fichiers simple qui explique en mots clairs si un fichier peut être ouvert sans danger."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "oletools>=0.60.2",
+    "pdfid>=1.1.3",
+    "yara-python>=4.5.0",
+    "Pillow>=10.0",
+    "Send2Trash>=1.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pyinstaller>=6.0"]
+
+[project.scripts]
+safety-checker = "safety_checker.__main__:main"
+
+[tool.setuptools]
+packages = ["safety_checker", "safety_checker.scanners"]

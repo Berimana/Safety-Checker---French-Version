@@ -1,0 +1,55 @@
+# Recette PyInstaller pour Safety Checker (Windows, macOS, Linux).
+#   pyinstaller packaging/safety_checker.spec --noconfirm
+# Résultat : dist/SafetyChecker/ (Windows), dist/Safety Checker.app (macOS),
+#            dist/safety-checker/ (Linux)
+import os
+import sys
+
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
+ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
+sys.path.insert(0, ROOT)
+from safety_checker import __version__  # noqa: E402
+
+NUMERIC_VERSION = __version__.split("-")[0]  # macOS exige une version numérique (1.0.0)
+
+hidden = collect_submodules("oletools") + collect_submodules("pdfid") + \
+    collect_submodules("safety_checker") + ["send2trash"]
+datas = [(os.path.join(ROOT, "rules"), "rules")] + collect_data_files("oletools")
+
+a = Analysis(
+    [os.path.join(ROOT, "safety_checker_launcher.py")],
+    pathex=[ROOT],
+    datas=datas,
+    hiddenimports=hidden,
+    excludes=["matplotlib", "numpy", "pandas", "PyQt5", "PyQt6", "PySide6", "IPython"],
+)
+pyz = PYZ(a.pure)
+
+if sys.platform == "darwin":
+    exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Safety Checker",
+              console=False, argv_emulation=False)  # les fichiers arrivent par l'événement OpenDocument de Tk
+    coll = COLLECT(exe, a.binaries, a.datas, name="Safety Checker")
+    app = BUNDLE(
+        coll,
+        name="Safety Checker.app",
+        bundle_identifier="org.safetychecker.app",
+        version=NUMERIC_VERSION,
+        info_plist={
+            "CFBundleShortVersionString": NUMERIC_VERSION,
+            "NSHighResolutionCapable": True,
+            "CFBundleDevelopmentRegion": "fr",
+            # permet clic droit > Ouvrir avec > Safety Checker sur n'importe quel fichier
+            "CFBundleDocumentTypes": [{
+                "CFBundleTypeName": "Tout fichier",
+                "CFBundleTypeRole": "Viewer",
+                "LSHandlerRank": "Alternate",
+                "LSItemContentTypes": ["public.item", "public.data", "public.content"],
+            }],
+        },
+    )
+else:
+    name = "SafetyChecker" if sys.platform.startswith("win") else "safety-checker"
+    exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=name,
+              console=not sys.platform.startswith("win"))
+    coll = COLLECT(exe, a.binaries, a.datas, name=name)
