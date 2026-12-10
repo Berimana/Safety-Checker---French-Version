@@ -34,6 +34,61 @@ BLUE = "#1A5FB4"
 TRASH_NAME = "Corbeille"
 
 
+class FlatButton(tk.Label):
+    """Bouton dessiné par l'application elle-même.
+
+    Sur macOS, les boutons natifs (tk.Button) ignorent la couleur de fond : un bouton
+    bleu à texte blanc devenait blanc sur blanc. Ce bouton a la même apparence partout.
+    """
+
+    STYLES = {
+        True: {"bg": BLUE, "fg": "#FFFFFF", "hover": "#15508F", "border": BLUE},
+        False: {"bg": "#FFFFFF", "fg": INK, "hover": "#E8EAED", "border": "#B0BEC5"},
+    }
+
+    def __init__(self, parent, text, command, font, primary=False):
+        self._style = self.STYLES[primary]
+        self._command = command
+        self._enabled = True
+        super().__init__(parent, text=text, font=font, bg=self._style["bg"], fg=self._style["fg"],
+                         padx=16, pady=8, cursor="hand2", bd=0, highlightthickness=1,
+                         highlightbackground=self._style["border"], highlightcolor=self._style["border"],
+                         takefocus=1)
+        self.bind("<Enter>", lambda e: self._paint(hover=True))
+        self.bind("<Leave>", lambda e: self._paint(hover=False))
+        self.bind("<ButtonRelease-1>", self._on_click)
+        self.bind("<Return>", lambda e: self._invoke())
+        self.bind("<space>", lambda e: self._invoke())
+
+    def _paint(self, hover: bool = False) -> None:
+        if not self._enabled:
+            super().configure(bg="#ECEFF1", fg="#6B7280", cursor="arrow")
+            return
+        super().configure(bg=self._style["hover"] if hover else self._style["bg"],
+                          fg=self._style["fg"], cursor="hand2")
+
+    def _on_click(self, event) -> None:
+        # ne déclencher que si le bouton est relâché au-dessus du bouton
+        if 0 <= event.x <= self.winfo_width() and 0 <= event.y <= self.winfo_height():
+            self._invoke()
+
+    def _invoke(self) -> None:
+        if self._enabled and self._command:
+            self._command()
+
+    def configure(self, cnf=None, **kw):
+        if "command" in kw:
+            self._command = kw.pop("command")
+        if "state" in kw:
+            self._enabled = kw.pop("state") != "disabled"
+            self._paint()
+        if cnf or kw:
+            return super().configure(cnf, **kw)
+        return None
+
+    config = configure
+
+
 class App:
     def __init__(self, root: tk.Tk, files: list[str]):
         self.root = root
@@ -84,8 +139,7 @@ class App:
         sizes.pack(side="right")
         tk.Label(sizes, text="Taille du texte", font=self.fonts["small"], fg="#CFD8DC", bg="#263238").pack(side="left", padx=(0, 6))
         for label, step in (("A-", -0.15), ("A+", 0.15)):
-            tk.Button(sizes, text=label, font=self.fonts["label"], width=3, relief="flat",
-                      command=lambda s=step: self.zoom(s)).pack(side="left", padx=2)
+            FlatButton(sizes, label, lambda s=step: self.zoom(s), self.fonts["label"]).pack(side="left", padx=2)
 
     def _build_body(self) -> None:
         outer = tk.Frame(self.root, bg=BG)
@@ -143,13 +197,8 @@ class App:
         self.wrap_labels.append((lbl, inset))
         return lbl
 
-    def _button(self, parent, text, command, primary=False, **kw) -> tk.Button:
-        return tk.Button(parent, text=text, command=command, font=self.fonts["button"],
-                         bg=BLUE if primary else "#FFFFFF", fg="white" if primary else INK,
-                         activebackground="#15508F" if primary else "#E8EAED",
-                         activeforeground="white" if primary else INK,
-                         relief="flat", padx=16, pady=8, cursor="hand2",
-                         highlightthickness=1, highlightbackground="#B0BEC5", **kw)
+    def _button(self, parent, text, command, primary=False) -> FlatButton:
+        return FlatButton(parent, text, command, self.fonts["button"], primary)
 
     # ------------------------------------------------------------------ home
     def show_home(self) -> None:
@@ -365,7 +414,7 @@ class App:
             trash_btn.configure(command=lambda b=trash_btn: self.trash(r, b))
             trash_btn.pack(side="left", padx=8)
 
-    def _toggle_details(self, frame: tk.Frame, button: tk.Button, r: FileReport) -> None:
+    def _toggle_details(self, frame: tk.Frame, button: FlatButton, r: FileReport) -> None:
         if frame.winfo_ismapped():
             frame.pack_forget()
             button.configure(text="Afficher les détails techniques")
@@ -382,14 +431,16 @@ class App:
                 for tline in (f.technical or "").splitlines()[:12]:
                     lines.append(f"    {tline}")
             text = tk.Text(frame, height=min(18, len(lines) + 1), wrap="word",
-                           font=self.fonts["mono"], bg="#FFFFFF", relief="flat", padx=8, pady=6)
+                           font=self.fonts["mono"], bg="#FFFFFF", fg=INK, relief="flat", padx=8, pady=6,
+                           insertbackground=INK, selectbackground="#B3D4FC", selectforeground=INK,
+                           highlightthickness=1, highlightbackground="#DADCE0")
             text.insert("1.0", "\n".join(lines))
             text.configure(state="disabled")
             text.pack(fill="x", pady=(8, 0))
         frame.pack(fill="x")
         button.configure(text="Masquer les détails techniques")
 
-    def trash(self, r: FileReport, button: tk.Button) -> None:
+    def trash(self, r: FileReport, button: FlatButton) -> None:
         if not messagebox.askyesno(APP_NAME, f"Mettre « {r.name} » à la {TRASH_NAME} ?\n\n"
                                              f"Vous pourrez toujours le récupérer dans la {TRASH_NAME}."):
             return

@@ -47,6 +47,8 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleShortVersionString": NUMERIC_VERSION,
             "NSHighResolutionCapable": True,
+            # fenêtre toujours en mode clair : nos couleurs restent lisibles en mode sombre
+            "NSRequiresAquaSystemAppearance": True,
             "CFBundleDevelopmentRegion": "fr",
             # permet clic droit > Ouvrir avec > Safety Checker sur n'importe quel fichier
             "CFBundleDocumentTypes": [{
