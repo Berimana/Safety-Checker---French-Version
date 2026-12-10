@@ -1,0 +1,105 @@
+# Fabrique les installateurs de Safety Checker pour Windows, macOS et Linux à chaque envoi.
+# Téléchargez les résultats dans l'onglet « Actions » > une exécution > « Artifacts ».
+# Envoyer une étiquette comme v1.0.0 les publie aussi dans une « Release » GitHub.
+#
+# Windows : SafetyChecker-Installation-*.exe  (installe aussi ClamAV, 7-Zip, ExifTool)
+# macOS   : SafetyChecker-*-macOS.pkg         (installe aussi ClamAV ; 7-Zip et ExifTool intégrés)
+# Linux   : SafetyChecker-*-linux-*.tar.gz    (install.sh installe les outils avec le gestionnaire de paquets)
+name: Fabrication
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # évite les limites de l'API GitHub (infos ClamAV)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dépendances
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pytest
+
+      - name: Tester (échantillons inoffensifs + préparation des outils simulée)
+        run: python -m pytest tests -q
+
+      - name: Télécharger ExifTool, 7-Zip et les infos ClamAV (sites officiels)
+        if: runner.os != 'Linux'
+        run: python packaging/fetch_tools.py ${{ runner.os == 'Windows' && 'windows' || 'macos' }}
+
+      - name: Fabriquer l'application
+        run: pyinstaller packaging/safety_checker.spec --noconfirm
+
+      - name: Installateur Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc packaging\windows_installer.iss
+
+      - name: Installateur macOS (.pkg)
+        if: runner.os == 'macOS'
+        run: |
+          APP="dist/Safety Checker.app"
+          codesign --force --deep --sign - "$APP"
+          VERSION=$(python -c "import safety_checker; print(safety_checker.__version__)")
+          WORK=$(mktemp -d)
+          mkdir -p "$WORK/root/Applications" "$WORK/scripts"
+          cp -R "$APP" "$WORK/root/Applications/"
+          cp packaging/macos/postinstall third_party/macos/clamav.env "$WORK/scripts/"
+          chmod 755 "$WORK/scripts/postinstall"
+          pkgbuild --analyze --root "$WORK/root" "$WORK/component.plist"
+          plutil -replace 0.BundleIsRelocatable -bool false "$WORK/component.plist"
+          pkgbuild --root "$WORK/root" --component-plist "$WORK/component.plist" --scripts "$WORK/scripts" \
+                   --identifier org.safetychecker.app --version "${VERSION%%-*}" --install-location / "$WORK/c.pkg"
+          productbuild --package "$WORK/c.pkg" --identifier org.safetychecker.installer \
+                       --version "${VERSION%%-*}" "dist/SafetyChecker-$VERSION-macOS.pkg"
+
+      - name: Archive Linux
+        if: runner.os == 'Linux'
+        run: |
+          VERSION=$(python -c "import safety_checker; print(safety_checker.__version__)")
+          cp packaging/install_linux.sh dist/safety-checker/install.sh
+          chmod +x dist/safety-checker/install.sh
+          tar -C dist -czf "dist/SafetyChecker-$VERSION-linux-x86_64.tar.gz" safety-checker
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SafetyChecker-${{ runner.os }}
+          path: |
+            dist/SafetyChecker-Installation-*.exe
+            dist/SafetyChecker-*-macOS.pkg
+            dist/SafetyChecker-*-linux-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
