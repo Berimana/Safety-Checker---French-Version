@@ -81,11 +81,15 @@ def _win_uninstall() -> tuple[bool, str]:
 
 def _win_installed() -> bool:
     import winreg
-    try:
-        winreg.OpenKey(winreg.HKEY_CURRENT_USER, WIN_KEYS[0] + r"\command").Close()
-        return True
-    except OSError:
-        return False
+    # l'installateur (administrateur) écrit pour tout l'ordinateur ; le bouton de l'application
+    # écrit pour l'utilisateur actuel
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            winreg.OpenKey(hive, WIN_KEYS[0] + r"\command").Close()
+            return True
+        except OSError:
+            continue
+    return False
 
 
 # --------------------------------------------------------------------------- macOS

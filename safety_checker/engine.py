@@ -64,6 +64,8 @@ class Engine:
     def __init__(self, use_external_tools: bool = True, progress: Progress | None = None):
         self.use_external_tools = use_external_tools
         self.progress = progress or (lambda msg: None)
+        self.clamav_results: dict | None = None   # résultats ClamAV groupés (voir scan_paths)
+        self.clamav_unavailable = False
         from . import scanners
         self.scanners = scanners.all_scanners()
 
@@ -80,8 +82,17 @@ class Engine:
                             break
             else:
                 files.append(p)
+        files = files[:MAX_FILES_IN_FOLDER]
+        if self.use_external_tools:
+            # ClamAV met 10 à 30 s à charger sa liste de virus : une seule analyse pour tous
+            from .scanners.antivirus import clamav_batch
+            from .scanners.tools import find_tool
+            if find_tool("clamscan") or find_tool("clamdscan"):
+                self.progress("Analyse antivirus ClamAV en cours (jusqu'à une minute)...")
+                self.clamav_results = clamav_batch(files)
+                self.clamav_unavailable = self.clamav_results is None
         reports = []
-        for i, f in enumerate(files[:MAX_FILES_IN_FOLDER], 1):
+        for i, f in enumerate(files, 1):
             self.progress(f"Vérification du fichier {i} sur {len(files)} : {os.path.basename(f)}")
             reports.append(self.scan_file(f))
         return reports

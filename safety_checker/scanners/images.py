@@ -10,7 +10,7 @@ import subprocess
 import warnings
 
 from ..report import Level
-from .tools import find_tool, hidden_window_flags
+from .tools import find_tool, hidden_window_flags, tool_command
 
 SRC = "Contrôle des images"
 CODE_IN_META = re.compile(
@@ -33,7 +33,7 @@ def _exiftool_meta(path: str) -> dict | None:
     if not exe:
         return None
     try:
-        out = subprocess.run([exe, "-j", "-n", "-G", path], capture_output=True, timeout=60,
+        out = subprocess.run([*tool_command(exe), "-j", "-n", "-G", path], capture_output=True, timeout=60,
                              **hidden_window_flags())
         return json.loads(out.stdout.decode("utf-8", "replace"))[0]
     except Exception:

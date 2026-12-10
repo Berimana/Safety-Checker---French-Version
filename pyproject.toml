@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "safety-checker-fr"
-version = "1.0.0"
+version = "1.1.0"
 description = "Un analyseur de fichiers simple qui explique en mots clairs si un fichier peut être ouvert sans danger."
 readme = "README.md"
 requires-python = ">=3.10"

@@ -17,6 +17,15 @@ hidden = collect_submodules("oletools") + collect_submodules("pdfid") + \
     collect_submodules("safety_checker") + ["send2trash"]
 datas = [(os.path.join(ROOT, "rules"), "rules")] + collect_data_files("oletools")
 
+# Outils externes intégrés (ExifTool, 7-Zip...) préparés par « python packaging/fetch_tools.py »
+PLATFORM_DIR = {"win32": "windows", "darwin": "macos"}.get(sys.platform)
+THIRD_PARTY_TOOLS = os.path.join(ROOT, "third_party", PLATFORM_DIR or "-", "tools")
+if PLATFORM_DIR and not os.path.isdir(THIRD_PARTY_TOOLS):
+    raise SystemExit("Outils externes absents : lancez d'abord « python packaging/fetch_tools.py "
+                     f"{PLATFORM_DIR} ».")
+if os.path.isdir(THIRD_PARTY_TOOLS):
+    datas.append((THIRD_PARTY_TOOLS, "tools"))
+
 a = Analysis(
     [os.path.join(ROOT, "safety_checker_launcher.py")],
     pathex=[ROOT],

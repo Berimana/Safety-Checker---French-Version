@@ -43,67 +43,99 @@ sécurité reconnus derrière une seule fenêtre simple.
 
 ## Installation (pour les utilisateurs)
 
+**L'installateur s'occupe de tout.** Il demande une seule fois le mot de passe
+administrateur de l'ordinateur, puis installe et configure en arrière-plan :
+
+| Outil | Rôle | Comment il est installé |
+|---|---|---|
+| **Safety Checker** | l'application et le clic droit | copié par l'installateur |
+| **ClamAV** | antivirus gratuit, des millions de signatures de virus | téléchargé pendant l'installation depuis le site officiel (GitHub Cisco-Talos), **empreinte SHA-256 vérifiée**, installé en silencieux puis configuré |
+| **Liste de virus ClamAV** | reconnaître les virus récents | téléchargée juste après l'installation, puis **mise à jour automatiquement** (Windows : chaque jour et à chaque démarrage ; macOS : toutes les 6 heures ; Linux : service du système) |
+| **7-Zip** | regarder dans les archives 7z et RAR | Windows : installé en silencieux · macOS : intégré à l'application · Linux : gestionnaire de paquets |
+| **ExifTool** | lire les informations cachées des photos | intégré à l'application (Windows, macOS) · Linux : gestionnaire de paquets |
+| oletools, pdfid, YARA, Pillow | contrôles des documents, PDF, signatures, images | intégrés à l'application |
+
+Une connexion Internet est nécessaire pendant l'installation pour ClamAV et sa liste de virus
+(environ 220 Mo + 250 Mo). Sans connexion, Safety Checker s'installe quand même et utilise
+ses autres protections ; il suffit de relancer l'installateur plus tard pour ajouter ClamAV.
+L'écran d'accueil de Safety Checker indique l'état de chaque protection et la date de la
+liste de virus.
+
 ### Windows
-1. Lancez `SafetyChecker-Installation-1.0.0.exe`. Aucun mot de passe administrateur n'est demandé.
+1. Lancez `SafetyChecker-Installation-1.1.0.exe` et acceptez la demande d'autorisation
+   (« Voulez-vous autoriser cette application à apporter des modifications ? » → **Oui**).
 2. Si Windows affiche *« Windows a protégé votre ordinateur »*, cliquez sur
    **Informations complémentaires → Exécuter quand même**. Ce message apparaît parce que
-   l'application n'est pas signée (les certificats de signature sont payants).
-3. Faites un clic droit sur un fichier → **Analyser avec Safety Checker**. Sous Windows 11,
-   c'est dans **Afficher d'autres options**.
+   l'installateur n'est pas signé (les certificats de signature sont payants).
+3. Laissez les cases ClamAV et 7-Zip cochées, puis **Suivant** jusqu'à la fin.
+4. Faites un clic droit sur un fichier → **Analyser avec Safety Checker** (sous Windows 11 :
+   dans **Afficher d'autres options**). L'entrée est ajoutée pour tous les comptes de l'ordinateur.
 
-Microsoft Defender est utilisé automatiquement : rien d'autre n'est nécessaire.
+Microsoft Defender, déjà présent dans Windows, est aussi utilisé automatiquement.
+ClamAV et 7-Zip restent installés si Safety Checker est désinstallé ; on peut les retirer
+dans **Paramètres → Applications**.
 
 ### macOS
-1. Ouvrez `SafetyChecker-1.0.0-fr-macOS.dmg` et glissez **Safety Checker** dans **Applications**.
-2. La première fois, faites **clic droit sur l'application → Ouvrir → Ouvrir**. L'application
-   n'est pas notariée par Apple, donc un double-clic normal est bloqué. Sur les versions
-   récentes de macOS, passez plutôt par **Réglages Système → Confidentialité et sécurité →
-   Ouvrir quand même**.
-3. Dans la fenêtre, cliquez sur **Ajouter au menu du clic droit**.
-4. Faites un clic droit sur un fichier dans le Finder → **Actions rapides → Analyser avec
-   Safety Checker**. Cela fonctionne aussi avec **Ouvrir avec → Safety Checker**.
+1. Double-cliquez sur `SafetyChecker-1.1.0-fr-macOS.pkg`. La première fois, macOS peut le
+   bloquer car il n'est pas signé par Apple : faites **clic droit → Ouvrir → Ouvrir**, ou
+   **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**.
+2. Suivez l'installation et tapez le mot de passe du Mac quand il est demandé.
+3. C'est tout : faites un clic droit sur un fichier dans le Finder → **Actions rapides →
+   Analyser avec Safety Checker** (ou **Ouvrir avec → Safety Checker**).
+
+Journal de l'installation : `/Library/Logs/SafetyChecker-installation.log`.
 
 ### Linux
 ```bash
-tar xzf SafetyChecker-1.0.0-fr-linux-x86_64.tar.gz
-./safety-checker/install.sh          # ./safety-checker/install.sh --uninstall pour désinstaller
+tar xzf SafetyChecker-1.1.0-fr-linux-x86_64.tar.gz
+./safety-checker/install.sh          # demande le mot de passe pour installer ClamAV, 7-Zip, ExifTool
+./safety-checker/install.sh --sans-outils   # seulement l'application
+./safety-checker/install.sh --uninstall     # désinstaller
 ```
+Compatible apt (Debian, Ubuntu, Mint), dnf (Fedora), pacman (Arch) et zypper (openSUSE).
 L'entrée est ajoutée au clic droit de Fichiers (GNOME, dans **Scripts**), Nemo, Caja,
 Dolphin et Thunar.
 
-### Moteurs supplémentaires facultatifs (recommandés)
-Safety Checker les détecte automatiquement et les affiche sur son écran d'accueil.
-
-| Outil | Pourquoi | Installation |
-|---|---|---|
-| **ClamAV** | Antivirus gratuit avec des millions de signatures de virus | macOS : `brew install clamav`, puis `cp /opt/homebrew/etc/clamav/freshclam.conf.sample /opt/homebrew/etc/clamav/freshclam.conf`, `sed -i '' 's/^Example/#Example/' /opt/homebrew/etc/clamav/freshclam.conf`, `freshclam` · Linux : `sudo apt install clamav && sudo freshclam` · Windows : installateur sur clamav.net (Defender est déjà utilisé) |
-| **ExifTool** | Lit davantage de métadonnées des images | `brew install exiftool` · `sudo apt install libimage-exiftool-perl` · exiftool.org |
-| **7-Zip** | Regarde à l'intérieur des archives `.7z` et `.rar` | `brew install sevenzip` · `sudo apt install 7zip` · 7-zip.org |
-
-Gardez la liste de virus de ClamAV à jour en lançant `freshclam` régulièrement, ou en
-activant son service de mise à jour.
-
 ---
 
-## Fabriquer l'application vous-même
+## Fabriquer les installateurs vous-même
 
 Toutes les fabrications utilisent [PyInstaller](https://pyinstaller.org). Chaque script crée
-son propre environnement virtuel, lance les tests, puis fabrique l'application.
+son propre environnement virtuel, lance les tests, **télécharge les outils externes depuis
+leurs sites officiels** (`packaging/fetch_tools.py`), puis fabrique l'installateur.
 
 | Système | Commande (depuis le dossier du projet) | Résultat |
 |---|---|---|
-| Windows | `powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1` | `dist\SafetyChecker-Installation-1.0.0.exe` (nécessite [Inno Setup 6](https://jrsoftware.org/isinfo.php)) |
-| macOS | `bash packaging/build_macos.sh` | `dist/SafetyChecker-1.0.0-fr-macOS.dmg` |
-| Linux | `bash packaging/build_linux.sh` | `dist/SafetyChecker-1.0.0-fr-linux-x86_64.tar.gz` |
+| Windows | `powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1` | `dist\SafetyChecker-Installation-1.1.0.exe` (nécessite [Inno Setup 6.3+](https://jrsoftware.org/isinfo.php)) |
+| macOS | `bash packaging/build_macos.sh` | `dist/SafetyChecker-1.1.0-fr-macOS.pkg` |
+| Linux | `bash packaging/build_linux.sh` | `dist/SafetyChecker-1.1.0-fr-linux-x86_64.tar.gz` |
 
-PyInstaller ne sait pas fabriquer pour un autre système : chaque application doit être
-fabriquée sur son propre système. Le plus simple pour obtenir les trois est **GitHub
+**Ce que fait `fetch_tools.py`** (Windows et macOS) :
+- **ExifTool** : dernière version sur exiftool.org, vérifiée avec les empreintes SHA-256
+  publiées par l'auteur ; refusée si elle ne correspond pas.
+- **7-Zip** : dernière version sur 7-zip.org.
+- **ClamAV** : dernière version stable sur GitHub (Cisco-Talos). Seules son adresse et son
+  empreinte SHA-256 sont inscrites dans l'installateur (il est trop gros pour être intégré) ;
+  l'installateur le télécharge chez l'utilisateur et **refuse de l'installer si l'empreinte
+  ne correspond pas**.
+- Les versions et empreintes utilisées sont notées dans `third_party/<système>/versions.json`
+  (copié dans l'application sous le nom `outils-externes.json` sur Windows).
+
+À chaque nouvelle fabrication, les dernières versions des outils sont reprises
+automatiquement.
+
+PyInstaller ne sait pas fabriquer pour un autre système : chaque installateur doit être
+fabriqué sur son propre système. Le plus simple pour obtenir les trois est **GitHub
 Actions** : envoyez ce dossier dans un dépôt GitHub, et `.github/workflows/build.yml`
 fabrique les trois sur les machines de GitHub. Téléchargez-les dans **Actions → (dernière
-exécution) → Artifacts**. Envoyer une étiquette comme `v1.0.0` publie aussi une « Release ».
+exécution) → Artifacts**. Envoyer une étiquette comme `v1.1.0` publie aussi une « Release ».
 
 **Python doit avoir Tkinter.** Sur macOS, utilisez l'installateur de python.org, ou
 `brew install python-tk@3.12`. Sur Debian/Ubuntu : `sudo apt install python3-tk`.
+
+**Pour supprimer les avertissements de sécurité** (« Windows a protégé votre ordinateur »,
+« développeur non identifié » sur Mac), il faut signer les installateurs : certificat de
+signature de code pour Windows, compte Apple Developer (99 €/an) avec notarisation pour macOS.
 
 ## Lancer depuis les sources
 
@@ -124,7 +156,7 @@ danger / remarques, `1` pour prudence et `2` pour danger : il peut donc servir d
 ```bash
 python tests/make_samples.py echantillons/   # crée 25 imitations d'attaques INOFFENSIVES
 python tests/test_samples.py                 # vérifie que chacune obtient la couleur attendue
-python -m pytest tests                       # pareil, avec pytest
+python -m pytest tests                       # tous les tests, dont fetch_tools.py avec des sites simulés
 ```
 Les échantillons imitent de vraies techniques (faux PDF qui est un programme, JavaScript PDF
 automatique, `.docx` à modèle distant, RTF Éditeur d'équations, page HTML d'hameçonnage,
@@ -173,7 +205,8 @@ safety_checker/
     yara_rules.py    moteur YARA
     antivirus.py     ClamAV, Microsoft Defender
 rules/               règles YARA (avec leurs textes en français)
-packaging/           recette PyInstaller, scripts de fabrication, installateurs Windows et Linux
+packaging/           recette PyInstaller, fetch_tools.py, scripts de fabrication,
+                     installateurs Windows (Inno Setup), macOS (.pkg + macos/postinstall) et Linux
 tests/               échantillons inoffensifs + couleurs attendues
 ```
 
@@ -191,6 +224,10 @@ tests/               échantillons inoffensifs + couleurs attendues
   détaillés. Les antivirus analysent quand même le fichier entier.
 
 ## Licences des outils utilisés
-oletools (BSD), pdfid (domaine public / paquet MIT), yara-python (Apache 2.0),
-Pillow (MIT-CMU), Send2Trash (BSD). ClamAV (GPL), ExifTool et 7-Zip ne sont **pas inclus** :
-Safety Checker les appelle seulement s'ils sont installés.
+- Intégrés à l'application : oletools (BSD), pdfid (domaine public / paquet MIT),
+  yara-python (Apache 2.0), Pillow (MIT-CMU), Send2Trash (BSD), **ExifTool** (mêmes
+  conditions que Perl : Artistic License ou GPL) et, sur macOS, **7-Zip** en ligne de commande
+  (GNU LGPL, licence incluse dans `tools/7-Zip-License.txt`).
+- Installés à côté par l'installateur, avec leurs propres installateurs officiels :
+  **ClamAV** (GPL v2, téléchargé depuis GitHub Cisco-Talos) et, sur Windows, **7-Zip** (GNU LGPL).
+- Sous Linux, ClamAV, 7-Zip et ExifTool viennent des paquets officiels de la distribution.

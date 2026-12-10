@@ -201,18 +201,27 @@ class App:
 
     def _engine_status(self) -> list[tuple[bool, str]]:
         from .scanners import antivirus, yara_rules
+        from .scanners.tools import find_tool
         lines = [(True, "Contrôles intégrés des documents, PDF, images, pages web, e-mails, "
                         "archives et programmes (pdfid, oletools, Pillow)")]
         lines.append((yara_rules._load() is not None, "Signatures de logiciels malveillants (YARA)"))
-        clam = antivirus.clamav_status()
-        lines.append((clam == "ok", {
-            "ok": "Moteur antivirus ClamAV",
-            "no-database": "ClamAV est installé mais sa liste de virus manque : lancez « freshclam » pour la télécharger",
-            "missing": "Moteur antivirus ClamAV : non installé (facultatif et gratuit, voir le fichier README.md)",
-        }[clam]))
+        state, date = antivirus.clamav_status()
+        lines.append((state == "ok", {
+            "ok": f"Antivirus ClamAV - liste de virus du {date}" if date else "Antivirus ClamAV",
+            "old-database": f"Antivirus ClamAV - attention : liste de virus ancienne ({date}). "
+                            "Elle se met à jour toute seule quand l'ordinateur est connecté à Internet.",
+            "no-database": "Antivirus ClamAV - la liste de virus est en cours de téléchargement "
+                           "(quelques minutes après l'installation, connexion Internet nécessaire)",
+            "missing": "Antivirus ClamAV - non installé : relancez l'installateur de Safety Checker",
+        }[state]))
         if sys.platform.startswith("win"):
-            from .scanners.tools import find_tool
             lines.append((bool(find_tool("MpCmdRun")), "Microsoft Defender (intégré à Windows)"))
+        seven = find_tool("7z") or find_tool("7zz") or find_tool("7za")
+        lines.append((bool(seven), "7-Zip (contenu des archives 7z et RAR)" if seven else
+                      "7-Zip - non installé : relancez l'installateur de Safety Checker"))
+        exif = find_tool("exiftool")
+        lines.append((bool(exif), "ExifTool (informations cachées des photos)" if exif else
+                      "ExifTool - non installé : relancez l'installateur de Safety Checker"))
         return lines
 
     def toggle_menu(self) -> None:

@@ -5,6 +5,6 @@ simple avec une couleur : rouge (dangereux), orange (risqué), jaune (remarques)
 et vert (sans danger).
 """
 
-__version__ = "1.0.0-fr"
+__version__ = "1.1.0-fr"
 APP_NAME = "Safety Checker"
 MENU_LABEL = "Analyser avec Safety Checker"
